@@ -2,19 +2,23 @@
 
 | Task | Ngày | Trạng thái | Ghi chú |
 |---|---|---|---|
-| T-01 | 2026-12-02 | xong | `docker compose up -d` (MySQL 8.0 `+07:00`) chạy ổn định; `pom.xml` (Spring Boot 3.3.6 + đủ thư viện Mục 3.1), `application.yaml`, `ClockConfig`, timezone `BackendApplication`; `.\mvnw.cmd -q verify` pass |
-| T-02 | 2026-12-02 | xong | `V1__init_schema.sql` nguyên văn Mục 5.1; 5 enum, 9 entity (`LAZY`, không cascade), 9 repository (`InventoryLedgerRepository` append-only); Flyway v1 + `ddl-auto=validate` pass (`.\mvnw.cmd -q verify` EXIT=0); `SHOW CREATE TABLE inventory_ledgers` có `ck_ledgers_adjust_reason` |
-| T-03 | 2026-12-02 | xong | `V2__seed_dev_data.sql` (5 user Argon2id, 6 sản phẩm, 9 đơn vị, 10 lô, 11 lớp nhập, 11 dòng sổ cái RECEIPT có `created_at = received_at`), `Argon2HashGeneratorTest`, `scripts/reset-db.sh`; verify `dev` profile pass; SQL xác nhận SP001 tồn vật lý 107 / tồn bán được 97 và 11/11 lớp khớp sổ cái |
-| T-04 | 2026-12-02 | xong | `ErrorCode` (27 mã đúng Mục 8), `BusinessException`, `ErrorResponse`, `GlobalExceptionHandler` (400/401/403/409/422/500, không lộ stack trace/SQL); `GlobalExceptionHandlerTest` (MockMvc) + `.\mvnw.cmd -q verify` pass |
-| T-05 | 2026-12-02 | xong | `AppProperties`, `CurrentUser`, `JwtService` (HS256, `Clock`), `JwtAuthFilter`, `SecurityConfig` (stateless, CORS, `@EnableMethodSecurity`, 401/403 chuẩn Mục 7.1), `AuthService`, `AuthController` (API 1 & 2); `AuthIntegrationTest` (4 user login, `nghiviec01` 403, sai pass 401, IT-07) + `.\mvnw.cmd -q verify` pass |
-| T-06 | 2026-12-02 | xong | `MoneyCalculator` (`BigDecimal`, scale trung gian 10, `HALF_UP`), `LotAllocator` (hàm thuần FEFO/FIFO + trừ tồn trong bộ nhớ cho nhiều dòng cùng SP), `VoucherCodeGenerator` (`PN-`/`HD-`/`DC-` dùng `Clock`); toàn bộ unit test Mục 10.1 + `.\mvnw.cmd -q verify` pass |
-| T-07 | 2026-12-02 | xong | `InventoryQueryService` (`calculateSellableQty`, `calculatePhysicalQty`, tra lớp FEFO/FIFO không khóa), `ProductLookupController` (API 3), `ProductLookupResponse`; `ProductLookupIntegrationTest` (ví dụ API 3, 404, SP005 422, `quantity=0.5` 422, E-01, IT-02) + `.\mvnw.cmd -q verify` pass; đã chuyển comment sang tiếng Việt ngắn gọn |
-| SETUP | 2026-12-02 | đã đọc AGENT_PLAN.md v1.1 | Đã đọc toàn bộ v1.1 (Mục 0, R-01..R-20, Mục 11.0) và đối chiếu repo; phát hiện code T-01..T-07 đang nằm chưa commit trên nhánh `dev`, thiếu `docs/QUESTIONS.md`, `README.md` và lệch tên nhánh remote (`origin/develop` vs `dev`) |
-| SETUP | 2026-12-02 | đã đọc AGENT_PLAN.md v1.2 | Đã đọc toàn bộ v1.2 (Mục 0, R-16/R-18..R-20, 5 nhánh chức năng Mục 11.0); đang ở nhánh `feature/T-01-to-T-07-base` (chưa merge vào `dev`), `AGENT_PLAN.md` có thay đổi chưa commit, chưa tạo 5 nhánh chuẩn và chưa có `docs/QUESTIONS.md` |
-| T-09 | 2026-12-02 | xong | `ReceiptService`, API 8 (`POST /inventory/receipts`), khóa lô kiểm tra trùng HSD, ghi sổ cái RECEIPT trong cùng giao dịch, cảnh báo `NEAR_EXPIRY`; `ReceiptIntegrationTest` (ví dụ API 8, IT-08 đủ các reason, 403) + `.\mvnw.cmd -q verify` pass trên nhánh `feature/nhap-kho-ton-kho` |
-| T-10 | 2026-12-02 | xong | `InventoryQueryService.getStock` (API 9 tra tồn FEFO/FIFO), `AlertService` (API 10 cảnh báo tồn tối thiểu/cận hạn/hết hạn/chưa đặt ngưỡng, loại SP ngừng bán); `StockAndAlertIntegrationTest` (E-01, E-06, 403) + `.\mvnw.cmd -q verify` pass trên nhánh `feature/nhap-kho-ton-kho` |
-| T-11 | 2026-12-02 | xong | `PosOrderService.quote` (API 12 `POST /pos/orders/quote`), DTO `QuoteOrderRequest`/`QuoteOrderResponse`, dùng chung `MoneyCalculator` & `LotAllocator`, thiếu tồn trả `enoughStock: false`; test E-07, `DUPLICATE_LINE`, `CART_EMPTY` pass trên nhánh `feature/ban-hang-pos` |
-| T-12 | 2026-12-02 | xong | `PosOrderService.complete` (API 13 `POST /pos/orders/complete`), khóa `PESSIMISTIC_WRITE` theo `productId` tăng dần (`innodb_lock_wait_timeout=3`), `Idempotency-Key` (200 + `Idempotent-Replayed: true`), ghi `orders`/`order_items`/`order_item_layers`/`inventory_ledgers` SALE; E-02..E-05, E-08, IT-03, IT-04 (50 vòng), IT-05 rollback + đủ bảng lỗi API 13 pass |
-| T-13 | 2026-12-02 | xong | `PosOrderService.getReceipt` (API 14 `GET /pos/orders/{id}/receipt`) bổ sung `storeName` & `printedAt`, phân quyền C/M (Kho nhận 403), 404 `ORDER_NOT_FOUND`; `.\mvnw.cmd -q verify` pass trên nhánh `feature/ban-hang-pos` |
-| T-14 | 2026-12-02 | xong | `AdjustmentService`, `AdjustmentController` (API 11 `POST /inventory/adjustments`, chỉ Quản lý, khóa `PESSIMISTIC_WRITE`, bắt buộc lý do 5–255 ký tự, ghi sổ cái `ADJUSTMENT`); kiểm chứng IT-09 và ràng buộc MySQL `ck_ledgers_adjust_reason` pass trên nhánh `feature/dieu-chinh-bao-cao` |
-| T-15 | 2026-12-02 | xong | `ReportService`, `ReportController` (API 15 doanh thu đủ ngày & API 16 nhập–xuất–tồn đọc từ sổ cái, kiểm tra `DATE_RANGE_INVALID` > 93 ngày); E-09, E-10, IT-10 đối soát `closingQty == physicalQty` & `Σ qty_change == available_qty`, doanh thu sau E-08 + `.\mvnw.cmd -q verify` (54/54 test) pass |
+| T-01 | 2026-12-02 | xong | `docker-compose.yml`, `pom.xml` (Spring Boot 3.3.6), `application.yaml`, `ClockConfig`, timezone `BackendApplication` |
+| T-02 | 2026-12-02 | xong | `V1__init_schema.sql`, 5 enum, 9 entity, 9 repository (`InventoryLedgerRepository` append-only), `ddl-auto=validate` pass |
+| T-03 | 2026-12-02 | xong | `V2__seed_dev_data.sql` (5 user Argon2id, 6 SP, 9 ĐV, 10 lô, 11 lớp, 11 sổ cái RECEIPT), `scripts/reset-db.sh` |
+| T-04 | 2026-12-02 | xong | `ErrorCode` (27 mã), `BusinessException`, `ErrorResponse`, `GlobalExceptionHandler` + MockMvc test |
+| T-05 | 2026-12-02 | xong | JWT HS256, `SecurityConfig`, `AuthService`, `AuthController` (API 1 & 2) + `AuthIntegrationTest` (IT-07) |
+| T-06 | 2026-12-02 | xong | `MoneyCalculator`, `LotAllocator`, `VoucherCodeGenerator` + unit test Mục 10.1 |
+| T-07 | 2026-12-02 | xong | `InventoryQueryService` (ATP), `ProductLookupController` (API 3) + E-01, IT-02 |
+| T-08 | 2026-12-02 | xong | `ProductService`, `ProductController` (API 4–7), `FIELD_LOCKED` + IT-11 |
+| T-09 | 2026-12-02 | xong | `ReceiptService`, API 8 (`POST /inventory/receipts`) + IT-08 |
+| T-10 | 2026-12-02 | xong | `InventoryQueryService.getStock` (API 9), `AlertService` (API 10) + E-01, E-06 |
+| T-11 | 2026-12-02 | xong | `PosOrderService.quote` (API 12) + E-07 |
+| T-12 | 2026-12-02 | xong | `PosOrderService.complete` (API 13) + E-02..E-05, E-08, IT-03, IT-04 (50 vòng), IT-05 |
+| T-13 | 2026-12-02 | xong | `PosOrderService.getReceipt` (API 14) |
+| T-14 | 2026-12-02 | xong | `AdjustmentService`, `AdjustmentController` (API 11) + IT-09 & CHECK `ck_ledgers_adjust_reason` |
+| T-15 | 2026-12-02 | xong | `ReportService`, `ReportController` (API 15 & 16) + E-09, E-10, IT-10 đối soát |
+| T-16 | 2026-12-02 | xong | Khung frontend React 18 + Vite 5 + Tailwind 3 + Router 6 + Axios + Auth + Layout |
+| T-17 | 2026-12-02 | xong | Màn 2 (`PosPage`) & Màn 3 (`OrderReceiptPage`) |
+| T-18 | 2026-12-02 | xong | Màn 4 (`ReceiptNewPage`), Màn 5 (`StockPage`), Màn 6 (`AlertsPage`), Màn 7 (`AdjustmentModal`) |
+| T-19 | 2026-12-02 | xong | Màn 8 (`ProductListPage`) & Màn 9 (`ProductFormPage`) |
+| T-20 | 2026-12-02 | xong | Màn 10 (`StockMovementReportPage`) & Màn 11 (`RevenueReportPage`); `npm run build` pass trên nhánh `feature/dieu-chinh-bao-cao` |
