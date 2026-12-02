@@ -46,6 +46,12 @@ public interface ImportLayerRepository extends JpaRepository<ImportLayer, Long> 
             @Param("businessDate") LocalDate businessDate
     );
 
+    // Khóa một lớp nhập theo id để điều chỉnh tồn an toàn đồng thời (timeout 3000ms)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
+    @Query("select l from ImportLayer l join fetch l.batch b join fetch b.product where l.id = :id")
+    java.util.Optional<ImportLayer> findForUpdateById(@Param("id") Long id);
+
     // Lấy danh sách lớp hợp lệ để bán theo thứ tự FEFO (không khóa dòng)
     @Query("""
             select l from ImportLayer l join fetch l.batch b
