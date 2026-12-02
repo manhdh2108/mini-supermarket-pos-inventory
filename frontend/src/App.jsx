@@ -2,14 +2,16 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, getDefaultRouteByRole, useAuth } from './auth/AuthContext';
 import RequireRole from './auth/RequireRole';
 import AppLayout from './components/AppLayout';
+import AlertsPage from './pages/AlertsPage';
 import LoginPage from './pages/LoginPage';
 import OrderReceiptPage from './pages/OrderReceiptPage';
-import PlaceholderPage from './pages/PlaceholderPage';
 import PosPage from './pages/PosPage';
 import ProductFormPage from './pages/ProductFormPage';
 import ProductListPage from './pages/ProductListPage';
+import ReceiptNewPage from './pages/ReceiptNewPage';
 import RevenueReportPage from './pages/RevenueReportPage';
 import StockMovementReportPage from './pages/StockMovementReportPage';
+import StockPage from './pages/StockPage';
 
 function RootRedirect() {
   const { user, loading } = useAuth();
@@ -70,7 +72,7 @@ export default function App() {
               path="/inventory/receipts/new"
               element={
                 <RequireRole roles={['WAREHOUSE', 'MANAGER']}>
-                  <PlaceholderPage title="Nhập kho theo lô (T-18)" />
+                  <ReceiptNewPage />
                 </RequireRole>
               }
             />
@@ -78,7 +80,7 @@ export default function App() {
               path="/inventory/stock"
               element={
                 <RequireRole roles={['WAREHOUSE', 'MANAGER']}>
-                  <PlaceholderPage title="Tồn kho & Điều chỉnh tồn (T-18)" />
+                  <StockPage />
                 </RequireRole>
               }
             />
@@ -86,7 +88,7 @@ export default function App() {
               path="/inventory/alerts"
               element={
                 <RequireRole roles={['WAREHOUSE', 'MANAGER']}>
-                  <PlaceholderPage title="Cảnh báo kho (T-18)" />
+                  <AlertsPage />
                 </RequireRole>
               }
             />
