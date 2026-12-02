@@ -54,4 +54,11 @@ public interface ImportLayerRepository extends JpaRepository<ImportLayer, Long> 
             select coalesce(sum(l.availableQty), 0) from ImportLayer l join l.batch b
             where b.product.id = :productId""")
     BigDecimal sumPhysicalQty(@Param("productId") Long productId);
+
+    // Lấy toàn bộ lớp nhập kèm lô của một danh sách sản phẩm (dùng cho API 9 tra tồn & API 10 cảnh báo)
+    @Query("""
+            select l from ImportLayer l join fetch l.batch b join fetch b.product p
+            where p.id in :productIds
+            order by l.receivedAt asc, l.id asc""")
+    List<ImportLayer> findAllWithBatchByProductIds(@Param("productIds") java.util.Collection<Long> productIds);
 }
