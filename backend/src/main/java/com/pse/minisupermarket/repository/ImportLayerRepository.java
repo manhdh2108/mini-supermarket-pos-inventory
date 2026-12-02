@@ -2,14 +2,49 @@ package com.pse.minisupermarket.repository;
 
 import com.pse.minisupermarket.entity.BatchStatus;
 import com.pse.minisupermarket.entity.ImportLayer;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
 public interface ImportLayerRepository extends JpaRepository<ImportLayer, Long> {
+
+    // Khóa các lớp hợp lệ theo thứ tự FEFO (PESSIMISTIC_WRITE, timeout 3000ms) cho chốt đơn POS
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
+    @Query("""
+            select l from ImportLayer l join fetch l.batch b
+            where b.product.id = :productId and l.availableQty > 0
+              and b.status = :active
+              and (b.expiryDate is null or b.expiryDate >= :businessDate)
+            order by b.expiryDate asc, l.receivedAt asc, l.id asc""")
+    List<ImportLayer> lockFefo(
+            @Param("productId") Long productId,
+            @Param("active") BatchStatus active,
+            @Param("businessDate") LocalDate businessDate
+    );
+
+    // Khóa các lớp hợp lệ theo thứ tự FIFO (PESSIMISTIC_WRITE, timeout 3000ms) cho chốt đơn POS
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
+    @Query("""
+            select l from ImportLayer l join fetch l.batch b
+            where b.product.id = :productId and l.availableQty > 0
+              and b.status = :active
+              and (b.expiryDate is null or b.expiryDate >= :businessDate)
+            order by l.receivedAt asc, l.id asc""")
+    List<ImportLayer> lockFifo(
+            @Param("productId") Long productId,
+            @Param("active") BatchStatus active,
+            @Param("businessDate") LocalDate businessDate
+    );
 
     // Lấy danh sách lớp hợp lệ để bán theo thứ tự FEFO (không khóa dòng)
     @Query("""
