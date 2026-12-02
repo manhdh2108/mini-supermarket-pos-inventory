@@ -2,9 +2,9 @@ spring:
   application:
     name: backend
   datasource:
-    url: jdbc:mysql://localhost:3306/minimart?connectionTimeZone=Asia/Ho_Chi_Minh&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8
-    username: minimart
-    password: minimart
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/mini_supermarket?connectionTimeZone=Asia/Ho_Chi_Minh&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8}
+    username: ${MYSQL_USER:supermarket}
+    password: ${MYSQL_PASSWORD:supermarket}
   jpa:
     hibernate.ddl-auto: validate
     open-in-view: false
