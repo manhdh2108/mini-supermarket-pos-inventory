@@ -1,0 +1,18 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: minimart-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: minimart
+      MYSQL_USER: minimart
+      MYSQL_PASSWORD: minimart
+      TZ: Asia/Ho_Chi_Minh
+    command: >
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_0900_ai_ci
+      --default-time-zone=+07:00
+    ports: ["3306:3306"]
+    volumes: ["minimart-data:/var/lib/mysql"]
+volumes:
+  minimart-data:
