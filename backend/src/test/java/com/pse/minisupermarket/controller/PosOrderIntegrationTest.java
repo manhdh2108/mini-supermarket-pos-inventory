@@ -242,6 +242,22 @@ class PosOrderIntegrationTest {
         assertThat(importLayerRepository.findById(2L).orElseThrow().getAvailableQty())
                 .isEqualByComparingTo(layer2AfterFirst);
 
+        // Gửi lại cùng Idempotency-Key nhưng khác nội dung -> 409 IDEMPOTENCY_KEY_REUSED, tồn không đổi
+        String differentBody = """
+                { "paymentMethod": "CASH", "cashReceived": 50000, "expectedTotal": 30000,
+                  "items": [ { "unitId": 2, "quantity": 1 } ] }
+                """;
+        mockMvc.perform(post("/api/v1/pos/orders/complete")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + cashierToken)
+                        .header("Idempotency-Key", idemKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(differentBody))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REUSED"));
+
+        assertThat(importLayerRepository.findById(2L).orElseThrow().getAvailableQty())
+                .isEqualByComparingTo(layer2AfterFirst);
+
         // T-13 (API 14): Thu ngân và Quản lý xem được hóa đơn, Kho bị 403, ID không có -> 404
         mockMvc.perform(get("/api/v1/pos/orders/" + orderId + "/receipt")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + cashierToken))

@@ -160,11 +160,16 @@ public class PosOrderService {
     @Transactional(rollbackFor = Exception.class)
     public CompletionResult complete(String idempotencyKey, CompleteOrderRequest request, Long cashierId) {
         String validKey = validateIdempotencyKey(idempotencyKey);
+        String incomingHash = computeRequestHash(request);
 
-        // Bước 1: kiểm tra nếu khóa đã tồn tại thì trả hóa đơn cũ (HTTP 200 + Idempotent-Replayed)
+        // Bước 1: kiểm tra nếu khóa đã tồn tại -> so requestHash, khác nội dung trả 409, giống thì trả hóa đơn cũ (HTTP 200 + Idempotent-Replayed)
         Optional<Order> existingOrder = orderRepository.findByIdempotencyKey(validKey);
         if (existingOrder.isPresent()) {
-            return new CompletionResult(buildOrderResponse(existingOrder.get()), true);
+            Order existing = existingOrder.get();
+            if (existing.getRequestHash() != null && !existing.getRequestHash().equals(incomingHash)) {
+                throw new BusinessException(ErrorCode.IDEMPOTENCY_KEY_REUSED);
+            }
+            return new CompletionResult(buildOrderResponse(existing), true);
         }
 
         // Bước 2 & 3: kiểm tra đầu vào giỏ hàng, đơn vị bán và số lượng quy đổi
@@ -270,7 +275,7 @@ public class PosOrderService {
 
         Order order = new Order();
         order.setIdempotencyKey(validKey);
-        order.setRequestHash(computeRequestHash(request.paymentMethod(), lines));
+        order.setRequestHash(incomingHash);
         order.setCashier(cashier);
         order.setBusinessDate(businessDate);
         order.setSubtotal(totals.subtotal());
@@ -515,11 +520,24 @@ public class PosOrderService {
         }
     }
 
-    private String computeRequestHash(String paymentMethod, List<ResolvedCartLine> lines) {
-        String canonical = paymentMethod + "|" + lines.stream()
-                .sorted(Comparator.comparing(l -> l.unit().getId()))
-                .map(l -> l.unit().getId() + ":" + l.quantity().stripTrailingZeros().toPlainString())
-                .collect(Collectors.joining(","));
+    // Băm SHA-256 nội dung yêu cầu đã chuẩn hóa để so khớp khi gửi lại cùng Idempotency-Key
+    private String computeRequestHash(CompleteOrderRequest request) {
+        String method = request != null && request.paymentMethod() != null ? request.paymentMethod().trim() : "";
+        String cash = request != null && request.cashReceived() != null
+                ? normalizeQty(request.cashReceived()).toPlainString() : "";
+        String expected = request != null && request.expectedTotal() != null
+                ? normalizeQty(request.expectedTotal()).toPlainString() : "";
+        String itemsPart = "";
+        if (request != null && request.items() != null) {
+            itemsPart = request.items().stream()
+                    .sorted(Comparator.comparing(
+                            CartItemRequest::unitId,
+                            Comparator.nullsLast(Comparator.naturalOrder())))
+                    .map(item -> (item.unitId() != null ? item.unitId().toString() : "null")
+                            + ":" + (item.quantity() != null ? normalizeQty(item.quantity()).toPlainString() : "null"))
+                    .collect(Collectors.joining(","));
+        }
+        String canonical = method + "|" + cash + "|" + expected + "|" + itemsPart;
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             byte[] digest = md.digest(canonical.getBytes(StandardCharsets.UTF_8));
