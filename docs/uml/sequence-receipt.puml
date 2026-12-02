@@ -1,0 +1,32 @@
+@startuml
+title Sơ đồ tuần tự – Nhập kho theo lô (API 8)
+
+actor "Warehouse / Manager" as User
+participant InventoryController
+participant ReceiptService
+participant InventoryBatchRepository
+participant ImportLayerRepository
+participant InventoryLedgerRepository
+
+User -> InventoryController : POST /api/v1/inventory/receipts
+InventoryController -> ReceiptService : createReceipt(request, userId)
+
+ReceiptService -> ReceiptService : Kiểm tra toàn bộ dòng, gom lỗi vào details
+loop Với mỗi dòng hàng có HSD
+  ReceiptService -> InventoryBatchRepository : findForUpdateByProductIdAndBatchCode(productId, batchCode)
+  note right : Nếu lô đã có -> kiểm tra khớp expiryDate
+end
+
+alt Có bất kỳ lỗi nào
+  ReceiptService --> InventoryController : BusinessException(RECEIPT_INVALID, details)
+  InventoryController --> User : 422 RECEIPT_INVALID (không ghi gì)
+else Hợp lệ toàn bộ phiếu
+  loop Với mỗi dòng
+    ReceiptService -> InventoryBatchRepository : saveAndFlush(batch mới nếu chưa có)
+    ReceiptService -> ImportLayerRepository : save(importLayer, initialQty=availableQty=baseQty)
+    ReceiptService -> InventoryLedgerRepository : save(ledger loại RECEIPT, qtyBefore=0)
+  end
+  ReceiptService --> InventoryController : ReceiptResponse (kèm warnings NEAR_EXPIRY nếu có)
+  InventoryController --> User : 201 Created
+end
+@enduml

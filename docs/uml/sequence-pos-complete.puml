@@ -1,0 +1,45 @@
+@startuml
+title Sơ đồ tuần tự – Chốt đơn POS tiền mặt (API 13)
+
+actor Cashier
+participant PosOrderController
+participant PosOrderService
+participant OrderRepository
+participant ImportLayerRepository
+participant LotAllocator
+participant OrderItemRepository
+participant OrderItemLayerRepository
+participant InventoryLedgerRepository
+
+Cashier -> PosOrderController : POST /api/v1/pos/orders/complete\n(Idempotency-Key, CompleteOrderRequest)
+PosOrderController -> PosOrderService : complete(idempotencyKey, request, cashierId)
+
+PosOrderService -> OrderRepository : findByIdempotencyKey(validKey)
+alt Khóa đã tồn tại
+  PosOrderService --> PosOrderController : CompletionResult(oldOrder, replayed=true)
+  PosOrderController --> Cashier : 200 OK (Idempotent-Replayed: true)
+else Chốt đơn mới (@Transactional)
+  PosOrderService -> PosOrderService : Kiểm tra giỏ, MoneyCalculator, expectedTotal, cashReceived
+  loop Với từng productId tăng dần
+    PosOrderService -> ImportLayerRepository : lockFefo / lockFifo (PESSIMISTIC_WRITE, 3000ms)
+  end
+  loop Với từng dòng trong giỏ
+    PosOrderService -> LotAllocator : allocate(availableLayers, baseQuantity)
+    PosOrderService -> LotAllocator : deductFromLayers(availableLayers, allocation)
+  end
+  alt Có dòng thiếu tồn
+    PosOrderService --> PosOrderController : BusinessException(INSUFFICIENT_STOCK)
+    PosOrderController --> Cashier : 409 INSUFFICIENT_STOCK (rollback toàn bộ)
+  else Đủ tồn
+    PosOrderService -> OrderRepository : saveAndFlush(order) -> gán orderCode -> save(order)
+    loop Với từng dòng & phần phân bổ
+      PosOrderService -> OrderItemRepository : save(orderItem)
+      PosOrderService -> OrderItemLayerRepository : save(orderItemLayer)
+      PosOrderService -> ImportLayerRepository : save(layer với availableQty đã trừ)
+      PosOrderService -> InventoryLedgerRepository : save(ledger loại SALE, qtyChange âm)
+    end
+    PosOrderService --> PosOrderController : CompletionResult(orderResponse, replayed=false)
+    PosOrderController --> Cashier : 201 Created
+  end
+end
+@enduml

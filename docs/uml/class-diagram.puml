@@ -1,0 +1,158 @@
+@startuml
+title Sơ đồ lớp – Hệ thống POS & Tồn kho Siêu thị Mini (PSE.G101)
+
+package "entity" {
+  class User {
+    +Long id
+    +String username
+    +String passwordHash
+    +String fullName
+    +UserRole role
+    +boolean isActive
+    +LocalDateTime createdAt
+  }
+  class Product {
+    +Long id
+    +String sku
+    +String name
+    +String category
+    +String baseUnit
+    +BigDecimal taxRate
+    +boolean isTaxInclusive
+    +boolean hasExpiry
+    +boolean isDiscrete
+    +BigDecimal minStockThreshold
+    +Integer expiryWarnDays
+    +boolean isActive
+  }
+  class ProductUnit {
+    +Long id
+    +String unitName
+    +String barcode
+    +BigDecimal conversionFactor
+    +BigDecimal salePrice
+    +boolean isBase
+    +boolean isActive
+  }
+  class InventoryBatch {
+    +Long id
+    +String batchCode
+    +LocalDate mfgDate
+    +LocalDate expiryDate
+    +BatchStatus status
+  }
+  class ImportLayer {
+    +Long id
+    +String receiptCode
+    +String supplierName
+    +LocalDateTime receivedAt
+    +BigDecimal unitCost
+    +BigDecimal initialQty
+    +BigDecimal availableQty
+  }
+  class Order {
+    +Long id
+    +String orderCode
+    +String idempotencyKey
+    +String requestHash
+    +LocalDate businessDate
+    +BigDecimal subtotal
+    +BigDecimal discountAmount
+    +BigDecimal taxAmount
+    +BigDecimal totalAmount
+    +PaymentMethod paymentMethod
+    +BigDecimal cashReceived
+    +BigDecimal changeAmount
+    +OrderStatus status
+  }
+  class OrderItem {
+    +Long id
+    +Integer lineNo
+    +BigDecimal quantity
+    +BigDecimal baseQuantity
+    +BigDecimal unitPrice
+    +BigDecimal taxRate
+    +boolean isTaxInclusive
+    +BigDecimal lineNet
+    +BigDecimal taxAmount
+    +BigDecimal lineTotal
+    +BigDecimal costAmount
+  }
+  class OrderItemLayer {
+    +Long id
+    +BigDecimal deductedQty
+    +BigDecimal unitCost
+  }
+  class InventoryLedger {
+    +Long id
+    +VoucherType voucherType
+    +String voucherCode
+    +BigDecimal qtyChange
+    +BigDecimal qtyBefore
+    +BigDecimal qtyAfter
+    +String reason
+    +LocalDateTime createdAt
+  }
+}
+
+package "service" {
+  class AuthService {
+    +login(LoginRequest): LoginResponse
+    +getCurrentUser(Long): UserInfoResponse
+  }
+  class ProductService {
+    +searchProducts(String, int, int, boolean, CurrentUser): ProductListResponse
+    +getProductDetail(Long): ProductDetailResponse
+    +createProduct(CreateProductRequest): ProductDetailResponse
+    +updateProduct(Long, UpdateProductRequest): ProductDetailResponse
+  }
+  class InventoryQueryService {
+    +calculateSellableQty(Long, LocalDate): BigDecimal
+    +calculatePhysicalQty(Long): BigDecimal
+    +findSellableLayers(Product, LocalDate): List<LayerStock>
+    +lookupByBarcode(String, BigDecimal): ProductLookupResponse
+    +getStock(Long, String, boolean): List<ProductStockResponse>
+  }
+  class ReceiptService {
+    +createReceipt(CreateReceiptRequest, Long): ReceiptResponse
+  }
+  class AdjustmentService {
+    +adjust(AdjustmentRequest, Long): AdjustmentResponse
+  }
+  class PosOrderService {
+    +quote(QuoteOrderRequest): QuoteOrderResponse
+    +complete(String, CompleteOrderRequest, Long): CompletionResult
+    +findReplayedOrder(String): Optional<OrderResponse>
+    +getReceipt(Long): OrderReceiptResponse
+  }
+  class LotAllocator {
+    +allocate(List<LayerStock>, BigDecimal): AllocationResult
+    +deductFromLayers(List<LayerStock>, AllocationResult): List<LayerStock>
+  }
+  class AlertService {
+    +getAlerts(): InventoryAlertsResponse
+  }
+  class ReportService {
+    +getRevenueReport(String, String): RevenueReportResponse
+    +getStockMovementReport(String, String): StockMovementReportResponse
+  }
+}
+
+ProductUnit "*" --> "1" Product
+InventoryBatch "*" --> "1" Product
+ImportLayer "*" --> "1" InventoryBatch
+ImportLayer "*" --> "1" User : createdBy
+Order "*" --> "1" User : cashier
+OrderItem "*" --> "1" Order
+OrderItem "*" --> "1" Product
+OrderItem "*" --> "1" ProductUnit
+OrderItemLayer "*" --> "1" OrderItem
+OrderItemLayer "*" --> "1" ImportLayer
+InventoryLedger "*" --> "1" ImportLayer
+InventoryLedger "*" --> "1" User : createdBy
+
+InventoryQueryService --> LotAllocator
+PosOrderService --> InventoryQueryService
+PosOrderService --> LotAllocator
+AlertService --> InventoryQueryService
+@enduml

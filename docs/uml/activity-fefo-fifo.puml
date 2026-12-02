@@ -1,0 +1,31 @@
+@startuml
+title Sơ đồ hoạt động – Phân bổ FEFO / FIFO (LotAllocator.allocate)
+
+start
+:Nhận sản phẩm, businessDate và requiredBaseQty;
+:Lọc lớp hợp lệ:\navailable_qty > 0,\nbatch.status = 'ACTIVE',\nexpiry_date IS NULL hoặc expiry_date >= businessDate;
+
+if (product.hasExpiry == true?) then (Có HSD - FEFO)
+  :Sắp xếp lớp theo:\nexpiryDate ASC, receivedAt ASC, id ASC;
+else (Không HSD - FIFO)
+  :Sắp xếp lớp theo:\nreceivedAt ASC, id ASC;
+endif
+
+:remaining = requiredBaseQty\nparts = [];
+
+while (Còn lớp tiếp theo và remaining > 0?) is (Có)
+  if (layer.availableQty > 0?) then (Có)
+    :take = min(remaining, layer.availableQty);
+    :Thêm AllocationPart(layer, take) vào parts;
+    :remaining = remaining - take;
+  endif
+endwhile (Hết)
+
+if (remaining > 0?) then (Thiếu tồn)
+  :Trả AllocationResult(parts, shortfall = remaining);
+else (Đủ tồn)
+  :Trả AllocationResult(parts, shortfall = 0);
+  :Gọi deductFromLayers() để cập nhật tồn trong bộ nhớ\ncho các dòng tiếp theo cùng sản phẩm;
+endif
+stop
+@enduml

@@ -1,0 +1,28 @@
+@startuml
+title Sơ đồ tuần tự – Điều chỉnh tồn trực tiếp (API 11)
+
+actor Manager
+participant AdjustmentController
+participant AdjustmentService
+participant ImportLayerRepository
+participant InventoryLedgerRepository
+
+Manager -> AdjustmentController : POST /api/v1/inventory/adjustments\n(importLayerId, qtyChange, reason)
+AdjustmentController -> AdjustmentService : adjust(request, managerId)
+
+AdjustmentService -> AdjustmentService : Kiểm tra reason (5–255 ký tự) và qtyChange != 0
+AdjustmentService -> ImportLayerRepository : findForUpdateById(importLayerId)\n(PESSIMISTIC_WRITE, 3000ms)
+
+alt Không tìm thấy lớp
+  AdjustmentService --> AdjustmentController : BusinessException(LAYER_NOT_FOUND)
+  AdjustmentController --> Manager : 404 LAYER_NOT_FOUND
+else availableQty + qtyChange < 0
+  AdjustmentService --> AdjustmentController : BusinessException(ADJUST_EXCEEDS_STOCK)
+  AdjustmentController --> Manager : 409 ADJUST_EXCEEDS_STOCK
+else Hợp lệ
+  AdjustmentService -> ImportLayerRepository : save(layer với availableQty mới)
+  AdjustmentService -> InventoryLedgerRepository : save(ledger loại ADJUSTMENT có reason)
+  AdjustmentService --> AdjustmentController : AdjustmentResponse (voucherCode DC-...)
+  AdjustmentController --> Manager : 201 Created
+end
+@enduml
