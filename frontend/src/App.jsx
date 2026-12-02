@@ -3,7 +3,9 @@ import { AuthProvider, getDefaultRouteByRole, useAuth } from './auth/AuthContext
 import RequireRole from './auth/RequireRole';
 import AppLayout from './components/AppLayout';
 import LoginPage from './pages/LoginPage';
+import OrderReceiptPage from './pages/OrderReceiptPage';
 import PlaceholderPage from './pages/PlaceholderPage';
+import PosPage from './pages/PosPage';
 import ProductFormPage from './pages/ProductFormPage';
 import ProductListPage from './pages/ProductListPage';
 
@@ -33,7 +35,7 @@ export default function App() {
               path="/pos"
               element={
                 <RequireRole roles={['CASHIER']}>
-                  <PlaceholderPage title="Bán hàng POS (T-17)" />
+                  <PosPage />
                 </RequireRole>
               }
             />
@@ -41,7 +43,7 @@ export default function App() {
               path="/pos/orders/:id"
               element={
                 <RequireRole roles={['CASHIER', 'MANAGER']}>
-                  <PlaceholderPage title="Hóa đơn (T-17)" />
+                  <OrderReceiptPage />
                 </RequireRole>
               }
             />

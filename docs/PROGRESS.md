@@ -17,3 +17,4 @@
 | T-13 | 2026-12-02 | xong | `PosOrderService.getReceipt` (API 14) bổ sung `storeName` & `printedAt`, phân quyền C/M, 404 `ORDER_NOT_FOUND` pass |
 | T-16 | 2026-12-02 | xong | Khung frontend React 18 + Vite 5 + Tailwind 3 + Router 6 + Axios (`httpClient`, `AuthContext`, `RequireRole`, `AppLayout`, `format.js`, `LoginPage`); `npm run build` pass |
 | T-19 | 2026-12-02 | xong | Màn 8 (`ProductListPage`) & Màn 9 (`ProductFormPage` khóa trường theo `hasLayers`/`hasSales`); `npm run build` pass |
+| T-17 | 2026-12-02 | xong | Màn 2 (`PosPage` quét mã HID, tìm theo tên, debounce 300ms gọi quote, giữ nguyên `Idempotency-Key` khi gửi lại, xử lý đủ 6 kịch bản kết quả) & Màn 3 (`OrderReceiptPage` xem & in hóa đơn `@page 80mm`); `npm run build` pass trên nhánh `feature/ban-hang-pos` |
