@@ -8,6 +8,8 @@ import PlaceholderPage from './pages/PlaceholderPage';
 import PosPage from './pages/PosPage';
 import ProductFormPage from './pages/ProductFormPage';
 import ProductListPage from './pages/ProductListPage';
+import RevenueReportPage from './pages/RevenueReportPage';
+import StockMovementReportPage from './pages/StockMovementReportPage';
 
 function RootRedirect() {
   const { user, loading } = useAuth();
@@ -92,7 +94,7 @@ export default function App() {
               path="/reports/stock-movement"
               element={
                 <RequireRole roles={['WAREHOUSE', 'MANAGER']}>
-                  <PlaceholderPage title="Báo cáo Nhập–Xuất–Tồn (T-20)" />
+                  <StockMovementReportPage />
                 </RequireRole>
               }
             />
@@ -100,7 +102,7 @@ export default function App() {
               path="/reports/revenue"
               element={
                 <RequireRole roles={['MANAGER']}>
-                  <PlaceholderPage title="Báo cáo Doanh thu (T-20)" />
+                  <RevenueReportPage />
                 </RequireRole>
               }
             />
