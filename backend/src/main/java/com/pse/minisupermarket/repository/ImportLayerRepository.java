@@ -16,6 +16,9 @@ import org.springframework.data.repository.query.Param;
 
 public interface ImportLayerRepository extends JpaRepository<ImportLayer, Long> {
 
+    // Kiểm tra sản phẩm đã có lớp nhập hay chưa (phục vụ khóa trường FIELD_LOCKED)
+    boolean existsByBatchProductId(Long productId);
+
     // Khóa các lớp hợp lệ theo thứ tự FEFO (PESSIMISTIC_WRITE, timeout 3000ms) cho chốt đơn POS
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
@@ -95,5 +98,5 @@ public interface ImportLayerRepository extends JpaRepository<ImportLayer, Long> 
             select l from ImportLayer l join fetch l.batch b join fetch b.product p
             where p.id in :productIds
             order by l.receivedAt asc, l.id asc""")
-    List<ImportLayer> findAllWithBatchByProductIds(@Param("productIds") java.util.Collection<Long> productIds);
+    List<ImportLayer> findAllWithBatchByProductIds(@Param("productIds") Collection<Long> productIds);
 }

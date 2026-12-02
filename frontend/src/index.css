@@ -1,0 +1,13 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 4mm;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
