@@ -22,3 +22,6 @@
 | T-18 | 2026-12-02 | xong | Màn 4 (`ReceiptNewPage`), Màn 5 (`StockPage`), Màn 6 (`AlertsPage`), Màn 7 (`AdjustmentModal`) |
 | T-19 | 2026-12-02 | xong | Màn 8 (`ProductListPage`) & Màn 9 (`ProductFormPage`) |
 | T-20 | 2026-12-02 | xong | Màn 10 (`StockMovementReportPage`) & Màn 11 (`RevenueReportPage`); `npm run build` pass trên nhánh `feature/dieu-chinh-bao-cao` |
+| T-21 | 2026-12-02 | xong | JaCoCo gate ≥ 70% (`service` 90.51%, `util` 100%), `AuthorizationMatrixIntegrationTest` (IT-06), `docs/postman/minimart.postman_collection.json` (16 API) |
+| T-22 | 2026-12-02 | xong | 5 biểu đồ PlantUML trong `docs/uml/` (`class-diagram`, `sequence-pos-complete`, `sequence-receipt`, `sequence-adjustment`, `activity-fefo-fifo`) |
+| T-23 | 2026-12-02 | xong | Nghiệm thu toàn bộ Checklist Mục 12: 59/59 test pass trên MySQL 8.0, `npm run build` pass (11/11 màn), 0 `double`/`float`, 0 `now()` không `Clock`, 0 `UPDATE/DELETE` sổ cái, `docs/QUESTIONS.md` đã chốt Q-001..Q-008 |
