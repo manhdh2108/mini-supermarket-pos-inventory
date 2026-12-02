@@ -51,6 +51,7 @@ public class ProductService {
     private final ProductUnitRepository productUnitRepository;
     private final ImportLayerRepository importLayerRepository;
     private final OrderItemRepository orderItemRepository;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     // API 4: tìm kiếm hàng hóa có phân trang; includeInactive chỉ có tác dụng với Quản lý
@@ -97,7 +98,7 @@ public class ProductService {
 
     // API 6: thêm mới sản phẩm và các đơn vị bán (Quản lý)
     @Transactional(rollbackFor = Exception.class)
-    public ProductDetailResponse createProduct(CreateProductRequest request) {
+    public ProductDetailResponse createProduct(CreateProductRequest request, Long actorId) {
         List<Map<String, String>> errors = new ArrayList<>();
         validateCommonProductFields(
                 request.sku(), request.name(), request.baseUnit(),
@@ -160,12 +161,19 @@ public class ProductService {
             savedUnits.add(productUnitRepository.save(unit));
         }
 
+        auditLogService.recordByActorId(
+                actorId,
+                "PRODUCT_CREATE",
+                "PRODUCT",
+                savedProduct.getId(),
+                "SKU=" + savedProduct.getSku() + ", name=" + savedProduct.getName()
+        );
         return toDetailResponse(savedProduct, savedUnits);
     }
 
     // API 7: cập nhật sản phẩm, thêm/sửa đơn vị (không xóa đơn vị) và bảo vệ trường bị khóa
     @Transactional(rollbackFor = Exception.class)
-    public ProductDetailResponse updateProduct(Long productId, UpdateProductRequest request) {
+    public ProductDetailResponse updateProduct(Long productId, UpdateProductRequest request, Long actorId) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
 
@@ -254,6 +262,13 @@ public class ProductService {
         }
 
         List<ProductUnit> updatedUnits = productUnitRepository.findByProductIdOrderByIdAsc(productId);
+        auditLogService.recordByActorId(
+                actorId,
+                "PRODUCT_UPDATE",
+                "PRODUCT",
+                savedProduct.getId(),
+                "SKU=" + savedProduct.getSku() + ", active=" + savedProduct.isActive()
+        );
         return toDetailResponse(savedProduct, updatedUnits);
     }
 

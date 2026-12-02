@@ -83,6 +83,7 @@ public class PosOrderService {
     private final LotAllocator lotAllocator;
     private final VoucherCodeGenerator voucherCodeGenerator;
     private final AppProperties appProperties;
+    private final AuditLogService auditLogService;
     private final EntityManager entityManager;
     private final Clock clock;
 
@@ -375,6 +376,14 @@ public class PosOrderService {
                     lotDtos
             ));
         }
+
+        auditLogService.record(
+                cashier,
+                "ORDER_COMPLETE",
+                "ORDER",
+                order.getId(),
+                "orderCode=" + orderCode + ", total=" + order.getTotalAmount().toPlainString()
+        );
 
         OrderResponse response = new OrderResponse(
                 order.getId(),

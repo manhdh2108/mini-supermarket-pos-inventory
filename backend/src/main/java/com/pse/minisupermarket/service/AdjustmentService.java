@@ -37,6 +37,7 @@ public class AdjustmentService {
     private final InventoryLedgerRepository inventoryLedgerRepository;
     private final UserRepository userRepository;
     private final VoucherCodeGenerator voucherCodeGenerator;
+    private final AuditLogService auditLogService;
     private final EntityManager entityManager;
     private final Clock clock;
 
@@ -103,6 +104,15 @@ public class AdjustmentService {
         ledger.setCreatedBy(manager);
         ledger.setCreatedAt(now);
         inventoryLedgerRepository.save(ledger);
+
+        auditLogService.record(
+                manager,
+                "STOCK_ADJUST",
+                "IMPORT_LAYER",
+                layer.getId(),
+                "voucherCode=" + voucherCode + ", qtyChange=" + normalizeQty(qtyChange).toPlainString()
+                        + ", reason=" + trimmedReason
+        );
 
         return new AdjustmentResponse(
                 voucherCode,

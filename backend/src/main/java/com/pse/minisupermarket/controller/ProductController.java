@@ -51,16 +51,20 @@ public class ProductController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('MANAGER')")
-    public ProductDetailResponse createProduct(@RequestBody CreateProductRequest request) {
-        return productService.createProduct(request);
+    public ProductDetailResponse createProduct(
+            @RequestBody CreateProductRequest request,
+            @AuthenticationPrincipal CurrentUser currentUser
+    ) {
+        return productService.createProduct(request, currentUser != null ? currentUser.id() : null);
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('MANAGER')")
     public ProductDetailResponse updateProduct(
             @PathVariable Long id,
-            @RequestBody UpdateProductRequest request
+            @RequestBody UpdateProductRequest request,
+            @AuthenticationPrincipal CurrentUser currentUser
     ) {
-        return productService.updateProduct(id, request);
+        return productService.updateProduct(id, request, currentUser != null ? currentUser.id() : null);
     }
 }

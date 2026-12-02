@@ -55,6 +55,7 @@ public class ReceiptService {
     private final UserRepository userRepository;
     private final VoucherCodeGenerator voucherCodeGenerator;
     private final AppProperties appProperties;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     @Transactional(rollbackFor = Exception.class)
@@ -267,6 +268,15 @@ public class ReceiptService {
                     line.unitCostBase()
             ));
         }
+
+        Long firstLayerId = lineResponses.isEmpty() ? null : lineResponses.get(0).importLayerId();
+        auditLogService.record(
+                creator,
+                "RECEIPT_CREATE",
+                "RECEIPT",
+                firstLayerId,
+                "receiptCode=" + receiptCode + ", lines=" + lineResponses.size()
+        );
 
         OffsetDateTime receivedAtOffset = receivedAt.atZone(clock.getZone()).toOffsetDateTime();
         return new ReceiptResponse(receiptCode, receivedAtOffset, lineResponses, warnings);
