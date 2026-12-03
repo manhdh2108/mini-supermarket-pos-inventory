@@ -1,0 +1,202 @@
+{
+  "info": {
+    "name": "Minimart POS & Inventory API (PSE.G101)",
+    "_postman_id": "a1b2c3d4-0000-4000-8000-000000000101",
+    "description": "Bộ kiểm thử 16 API cho Hệ thống Quản lý Bán hàng và Tồn kho Siêu thị Mini (chạy trên seed sạch).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/api/v1" },
+    { "key": "cashierToken", "value": "" },
+    { "key": "warehouseToken", "value": "" },
+    { "key": "managerToken", "value": "" },
+    { "key": "today", "value": "" },
+    { "key": "futureDate", "value": "" },
+    { "key": "orderId", "value": "" },
+    { "key": "idemKey", "value": "" }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const now = new Date();",
+          "const fmt = d => d.toISOString().slice(0, 10);",
+          "if (!pm.collectionVariables.get('today')) { pm.collectionVariables.set('today', fmt(now)); }",
+          "if (!pm.collectionVariables.get('futureDate')) { const f = new Date(now.getTime() + 60*86400000); pm.collectionVariables.set('futureDate', fmt(f)); }"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Auth (API 1-2)",
+      "item": [
+        {
+          "name": "API 1 - Login Cashier (200)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('cashierToken', pm.response.json().accessToken);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/login", "body": { "mode": "raw", "raw": "{\"username\":\"thungan01\",\"password\":\"Dev@12345\"}" } }
+        },
+        {
+          "name": "API 1 - Login Warehouse (200)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('warehouseToken', pm.response.json().accessToken);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/login", "body": { "mode": "raw", "raw": "{\"username\":\"kho01\",\"password\":\"Dev@12345\"}" } }
+        },
+        {
+          "name": "API 1 - Login Manager (200)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('managerToken', pm.response.json().accessToken);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/login", "body": { "mode": "raw", "raw": "{\"username\":\"quanly01\",\"password\":\"Dev@12345\"}" } }
+        },
+        {
+          "name": "API 1 - Login Inactive User (403 AUTH_USER_INACTIVE)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('403 AUTH_USER_INACTIVE', () => { pm.response.to.have.status(403); pm.expect(pm.response.json().code).to.eql('AUTH_USER_INACTIVE'); });"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/login", "body": { "mode": "raw", "raw": "{\"username\":\"nghiviec01\",\"password\":\"Dev@12345\"}" } }
+        },
+        {
+          "name": "API 1 - Login Invalid Credentials (401)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('401 AUTH_INVALID_CREDENTIALS', () => { pm.response.to.have.status(401); pm.expect(pm.response.json().code).to.eql('AUTH_INVALID_CREDENTIALS'); });"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/login", "body": { "mode": "raw", "raw": "{\"username\":\"thungan01\",\"password\":\"wrong\"}" } }
+        },
+        {
+          "name": "API 2 - Get Me (200)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().username).to.eql('thungan01'); });"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{cashierToken}}" }], "url": "{{baseUrl}}/auth/me" }
+        }
+      ]
+    },
+    {
+      "name": "2. Products (API 3-7)",
+      "item": [
+        {
+          "name": "API 3 - Lookup SP001 Pack (200)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 sellable 97', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().sellableBaseQty).to.eql(97); });"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{cashierToken}}" }], "url": "{{baseUrl}}/products/lookup?barcode=2000000000028&quantity=1" }
+        },
+        {
+          "name": "API 3 - Lookup Not Found (404)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('404 PRODUCT_NOT_FOUND', () => { pm.response.to.have.status(404); pm.expect(pm.response.json().code).to.eql('PRODUCT_NOT_FOUND'); });"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{cashierToken}}" }], "url": "{{baseUrl}}/products/lookup?barcode=9999999999999" }
+        },
+        {
+          "name": "API 3 - Lookup Inactive SP005 (422)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('422 PRODUCT_INACTIVE', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().code).to.eql('PRODUCT_INACTIVE'); });"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{cashierToken}}" }], "url": "{{baseUrl}}/products/lookup?barcode=2000000000080" }
+        },
+        {
+          "name": "API 4 - List Products (200)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{managerToken}}" }], "url": "{{baseUrl}}/products?keyword=SP001&page=0&size=20" }
+        },
+        {
+          "name": "API 5 - Product Detail (200)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 hasLayers true', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().hasLayers).to.eql(true); });"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{managerToken}}" }], "url": "{{baseUrl}}/products/1" }
+        },
+        {
+          "name": "API 6 - Create SP007 (201)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201 Created', () => pm.response.to.have.status(201));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{managerToken}}" }, { "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/products", "body": { "mode": "raw", "raw": "{\"sku\":\"SP007\",\"name\":\"Trà xanh đóng chai 350ml\",\"category\":\"Đồ uống\",\"baseUnit\":\"chai\",\"taxRate\":10,\"isTaxInclusive\":true,\"hasExpiry\":true,\"isDiscrete\":true,\"minStockThreshold\":12,\"expiryWarnDays\":null,\"units\":[{\"unitName\":\"chai\",\"barcode\":\"2000000000103\",\"conversionFactor\":1,\"salePrice\":10000,\"isBase\":true},{\"unitName\":\"thùng 24\",\"barcode\":\"2000000000110\",\"conversionFactor\":24,\"salePrice\":220000,\"isBase\":false}]}" } }
+        },
+        {
+          "name": "API 6 - Duplicate SKU (409)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('409 SKU_DUPLICATE', () => { pm.response.to.have.status(409); pm.expect(pm.response.json().code).to.eql('SKU_DUPLICATE'); });"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{managerToken}}" }, { "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/products", "body": { "mode": "raw", "raw": "{\"sku\":\"SP001\",\"name\":\"Trùng SKU\",\"baseUnit\":\"hộp\",\"taxRate\":8,\"isTaxInclusive\":true,\"hasExpiry\":true,\"isDiscrete\":true,\"units\":[{\"unitName\":\"hộp\",\"barcode\":\"2000000000999\",\"conversionFactor\":1,\"salePrice\":8000,\"isBase\":true}]}" } }
+        },
+        {
+          "name": "API 7 - Update Locked SKU (422 FIELD_LOCKED)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('422 FIELD_LOCKED', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().code).to.eql('FIELD_LOCKED'); });"] } }],
+          "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{managerToken}}" }, { "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/products/1", "body": { "mode": "raw", "raw": "{\"sku\":\"SP001-MOD\",\"name\":\"Sữa tươi tiệt trùng 180ml\",\"baseUnit\":\"hộp\",\"taxRate\":8,\"isTaxInclusive\":true,\"hasExpiry\":true,\"isDiscrete\":true,\"minStockThreshold\":20,\"expiryWarnDays\":null,\"isActive\":true,\"units\":[{\"unitId\":1,\"unitName\":\"hộp\",\"barcode\":\"2000000000011\",\"conversionFactor\":1,\"salePrice\":8000,\"isBase\":true,\"isActive\":true}]}" } }
+        }
+      ]
+    },
+    {
+      "name": "3. Inventory (API 8-11)",
+      "item": [
+        {
+          "name": "API 8 - Create Receipt (201)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201 Created', () => pm.response.to.have.status(201));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{warehouseToken}}" }, { "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/inventory/receipts", "body": { "mode": "raw", "raw": "{\"supplierName\":\"NCC Newman\",\"lines\":[{\"productId\":1,\"unitId\":3,\"quantity\":1,\"unitCost\":290000,\"batchCode\":\"L-NEWMAN\",\"expiryDate\":\"{{futureDate}}\"}]}" } }
+        },
+        {
+          "name": "API 8 - Empty Receipt (422 RECEIPT_INVALID)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('422 RECEIPT_INVALID', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().code).to.eql('RECEIPT_INVALID'); });"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{warehouseToken}}" }, { "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/inventory/receipts", "body": { "mode": "raw", "raw": "{\"lines\":[]}" } }
+        },
+        {
+          "name": "API 9 - Get Stock (200)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{warehouseToken}}" }], "url": "{{baseUrl}}/inventory/stock?productId=1" }
+        },
+        {
+          "name": "API 10 - Get Alerts (200)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{warehouseToken}}" }], "url": "{{baseUrl}}/inventory/alerts" }
+        },
+        {
+          "name": "API 11 - Adjustment -3 Layer 5 (201)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201 Created', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().qtyAfter).to.eql(45); });"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{managerToken}}" }, { "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/inventory/adjustments", "body": { "mode": "raw", "raw": "{\"importLayerId\":5,\"qtyChange\":-3,\"reason\":\"Hàng vỡ khi kiểm kệ\"}" } }
+        },
+        {
+          "name": "API 11 - Adjustment Exceeds Stock (409)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('409 ADJUST_EXCEEDS_STOCK', () => { pm.response.to.have.status(409); pm.expect(pm.response.json().code).to.eql('ADJUST_EXCEEDS_STOCK'); });"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{managerToken}}" }, { "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/inventory/adjustments", "body": { "mode": "raw", "raw": "{\"importLayerId\":5,\"qtyChange\":-999,\"reason\":\"Kiểm tra vượt tồn\"}" } }
+        }
+      ]
+    },
+    {
+      "name": "4. POS & Receipt (API 12-14)",
+      "item": [
+        {
+          "name": "API 12 - Quote E-07 (200)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 total 46500', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().totalAmount).to.eql(46500); });"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{cashierToken}}" }, { "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/pos/orders/quote", "body": { "mode": "raw", "raw": "{\"items\":[{\"unitId\":2,\"quantity\":1},{\"unitId\":4,\"quantity\":3}]}" } }
+        },
+        {
+          "name": "API 13 - Complete E-08 (201)",
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["pm.collectionVariables.set('idemKey', pm.variables.replaceIn('{{$guid}}'));"] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201 change 3500', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().changeAmount).to.eql(3500); });", "pm.collectionVariables.set('orderId', pm.response.json().orderId);"] } }
+          ],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{cashierToken}}" }, { "key": "Idempotency-Key", "value": "{{idemKey}}" }, { "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/pos/orders/complete", "body": { "mode": "raw", "raw": "{\"paymentMethod\":\"CASH\",\"cashReceived\":50000,\"expectedTotal\":46500,\"items\":[{\"unitId\":2,\"quantity\":1},{\"unitId\":4,\"quantity\":3}]}" } }
+        },
+        {
+          "name": "API 13 - Replay Same Idempotency-Key (200)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 replayed', () => { pm.response.to.have.status(200); pm.expect(pm.response.headers.get('Idempotent-Replayed')).to.eql('true'); });"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{cashierToken}}" }, { "key": "Idempotency-Key", "value": "{{idemKey}}" }, { "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/pos/orders/complete", "body": { "mode": "raw", "raw": "{\"paymentMethod\":\"CASH\",\"cashReceived\":50000,\"expectedTotal\":46500,\"items\":[{\"unitId\":2,\"quantity\":1},{\"unitId\":4,\"quantity\":3}]}" } }
+        },
+        {
+          "name": "API 14 - Get Receipt (200)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 storeName', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().storeName).to.eql('Siêu thị Mini PSE'); });"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{cashierToken}}" }], "url": "{{baseUrl}}/pos/orders/{{orderId}}/receipt" }
+        },
+        {
+          "name": "API 14 - Receipt Not Found (404)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('404 ORDER_NOT_FOUND', () => { pm.response.to.have.status(404); pm.expect(pm.response.json().code).to.eql('ORDER_NOT_FOUND'); });"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{cashierToken}}" }], "url": "{{baseUrl}}/pos/orders/999999/receipt" }
+        }
+      ]
+    },
+    {
+      "name": "5. Reports (API 15-16)",
+      "item": [
+        {
+          "name": "API 15 - Revenue Report (200)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().netRevenue).to.eql(42778); });"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{managerToken}}" }], "url": "{{baseUrl}}/reports/revenue?from={{today}}&to={{today}}" }
+        },
+        {
+          "name": "API 15 - Invalid Date Range (422)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('422 DATE_RANGE_INVALID', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().code).to.eql('DATE_RANGE_INVALID'); });"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{managerToken}}" }], "url": "{{baseUrl}}/reports/revenue?from=2026-12-10&to=2026-12-01" }
+        },
+        {
+          "name": "API 16 - Stock Movement Report (200)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{warehouseToken}}" }], "url": "{{baseUrl}}/reports/stock-movement?from={{today}}&to={{today}}" }
+        }
+      ]
+    }
+  ]
+}

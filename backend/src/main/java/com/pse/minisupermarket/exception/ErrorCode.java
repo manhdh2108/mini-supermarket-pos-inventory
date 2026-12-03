@@ -26,6 +26,7 @@ public enum ErrorCode {
     INSUFFICIENT_STOCK(HttpStatus.CONFLICT, "Không đủ tồn bán hợp lệ"),
     STOCK_BUSY(HttpStatus.CONFLICT, "Hệ thống đang xử lý giao dịch khác, vui lòng gửi lại"),
     IDEMPOTENCY_KEY_MISSING(HttpStatus.BAD_REQUEST, "Thiếu mã yêu cầu hoàn tất"),
+    IDEMPOTENCY_KEY_REUSED(HttpStatus.CONFLICT, "Mã yêu cầu đã được dùng cho một đơn hàng có nội dung khác"),
     ORDER_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy hóa đơn"),
     LAYER_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy lớp nhập"),
     ADJUST_EXCEEDS_STOCK(HttpStatus.CONFLICT, "Lượng giảm vượt tồn hiện có của lớp nhập"),

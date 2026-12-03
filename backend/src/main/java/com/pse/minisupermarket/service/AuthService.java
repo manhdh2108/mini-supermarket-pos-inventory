@@ -20,8 +20,9 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final AuditLogService auditLogService;
 
-    @Transactional(readOnly = true)
+    @Transactional
     public LoginResponse login(LoginRequest request) {
         User user = userRepository.findByUsername(request.username().trim())
                 .orElseThrow(() -> new BusinessException(ErrorCode.AUTH_INVALID_CREDENTIALS));
@@ -35,6 +36,7 @@ public class AuthService {
         }
 
         String token = jwtService.generateToken(user);
+        auditLogService.record(user, "LOGIN", "USER", user.getId(), "Đăng nhập thành công: " + user.getUsername());
         return new LoginResponse(token, "Bearer", jwtService.getTtlSeconds(), toUserInfo(user));
     }
 
