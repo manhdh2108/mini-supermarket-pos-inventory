@@ -45,7 +45,7 @@ export default function UsersPage() {
       const data = await listUsersApi();
       setUsers(Array.isArray(data) ? data : []);
     } catch (err) {
-      setError(err?.response?.data?.message || 'Không tải được danh sách nhân viên');
+      setError(err?.message || 'Không tải được danh sách nhân viên');
     } finally {
       setLoading(false);
     }
@@ -72,11 +72,10 @@ export default function UsersPage() {
       setShowForm(false);
       setSuccessMsg(`Đã tạo tài khoản "${created.username}" (${ROLE_LABELS[created.role] || created.role}).`);
     } catch (err) {
-      const data = err?.response?.data;
-      if (data?.details?.length) {
-        setFormError(data.details.map((d) => d.reason || d.message).join(' • '));
+      if (err?.details?.length) {
+        setFormError(err.details.map((d) => d.reason || d.message).join(' • '));
       } else {
-        setFormError(data?.message || 'Không thể tạo tài khoản');
+        setFormError(err?.message || 'Không thể tạo tài khoản');
       }
     } finally {
       setSubmitting(false);
@@ -96,8 +95,7 @@ export default function UsersPage() {
           : `Đã khóa tài khoản "${updated.username}".`
       );
     } catch (err) {
-      const data = err?.response?.data;
-      setError(data?.details?.[0]?.reason || data?.message || 'Không cập nhật được trạng thái tài khoản');
+      setError(err?.details?.[0]?.reason || err?.message || 'Không cập nhật được trạng thái tài khoản');
     } finally {
       setTogglingId(null);
     }
@@ -129,7 +127,7 @@ export default function UsersPage() {
         </button>
       </div>
 
-      {error && <ErrorBanner message={error} />}
+      {error && <ErrorBanner error={error} />}
       {successMsg && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
           {successMsg}
@@ -238,7 +236,7 @@ export default function UsersPage() {
 
       {/* Bảng danh sách nhân viên */}
       {loading ? (
-        <LoadingState label="Đang tải danh sách nhân viên..." />
+        <LoadingState message="Đang tải danh sách nhân viên..." />
       ) : (
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="overflow-x-auto">
