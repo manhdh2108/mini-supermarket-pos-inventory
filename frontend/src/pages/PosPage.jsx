@@ -1,5 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+  AlertTriangle,
+  Banknote,
+  CheckCircle2,
+  Loader2,
+  Minus,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  ScanBarcode,
+  Search,
+  ShoppingCart,
+  Trash2,
+  X
+} from 'lucide-react';
 import { completeOrderApi, quoteOrderApi } from '../api/posApi';
 import { getProductsApi, lookupProductApi } from '../api/productApi';
 import { ErrorBanner } from '../components/StatusState';
@@ -8,6 +23,8 @@ import { formatDateVi, formatVnd } from '../utils/format';
 function generateIdemKey() {
   return crypto.randomUUID();
 }
+
+const QUICK_CASH_AMOUNTS = [50000, 100000, 200000, 500000];
 
 // Màn 2: Bán hàng POS tiền mặt (Mục 9.3, R-17: không tự tính tiền, lấy tổng từ API quote)
 export default function PosPage() {
@@ -133,8 +150,17 @@ export default function PosPage() {
   function updateQuantity(unitId, newQty) {
     const num = Number(newQty);
     if (Number.isNaN(num) || num <= 0) return;
-    setCart((prev) => prev.map((item) => (item.unitId === unitId ? { ...item, quantity: num } : item)));
+    setCart((prev) =>
+      prev.map((item) => (item.unitId === unitId ? { ...item, quantity: Number(num.toFixed(3)) } : item))
+    );
     setInsufficientUnitIds((prev) => prev.filter((id) => id !== unitId));
+  }
+
+  function stepQuantity(item, delta) {
+    const step = item.isDiscrete ? 1 : 0.1;
+    const next = Number((item.quantity + delta * step).toFixed(3));
+    if (next <= 0) return;
+    updateQuantity(item.unitId, next);
   }
 
   function removeLine(unitId) {
@@ -216,34 +242,51 @@ export default function PosPage() {
 
   const quoteLineByUnitId = new Map((quote?.items || []).map((line) => [line.unitId, line]));
   const hasShortageInQuote = (quote?.items || []).some((line) => !line.enoughStock);
+  const cashNum = Number(cashReceived || 0);
+  const estimatedChange =
+    quote && cashReceived !== '' && !Number.isNaN(cashNum) && cashNum >= quote.totalAmount
+      ? cashNum - quote.totalAmount
+      : null;
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       {/* Cột trái: Quét mã + Giỏ hàng */}
-      <div className="space-y-4 lg:col-span-2">
-        <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <form onSubmit={handleBarcodeSubmit} className="flex gap-2">
-            <input
-              ref={barcodeInputRef}
-              type="text"
-              value={barcode}
-              onChange={(e) => setBarcode(e.target.value)}
-              placeholder="Quét mã vạch (HID) rồi nhấn Enter..."
-              className="flex-1 rounded-md border border-slate-300 px-3 py-2 font-mono text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-            />
-            <button
-              type="submit"
-              className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
-            >
-              Thêm
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowNameSearch((v) => !v)}
-              className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
-            >
-              Tìm theo tên
-            </button>
+      <div className="space-y-4 lg:col-span-8">
+        {/* Thanh quét mã vạch nổi bật */}
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-card">
+          <form onSubmit={handleBarcodeSubmit} className="flex flex-col gap-2.5 sm:flex-row">
+            <div className="relative flex-1">
+              <ScanBarcode className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-emerald-600" />
+              <input
+                ref={barcodeInputRef}
+                type="text"
+                value={barcode}
+                onChange={(e) => setBarcode(e.target.value)}
+                placeholder="Quét mã vạch (HID) hoặc nhập mã rồi nhấn Enter..."
+                className="w-full rounded-xl border border-slate-300 bg-slate-50/50 py-2.5 pl-11 pr-3.5 font-mono text-sm text-slate-900 placeholder:font-sans placeholder:text-slate-400 transition focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              />
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 sm:flex-none"
+              >
+                <Plus className="h-4 w-4" />
+                Thêm
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowNameSearch((v) => !v)}
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-sm font-medium transition sm:flex-none ${
+                  showNameSearch
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <Search className="h-4 w-4" />
+                Tìm theo tên
+              </button>
+            </div>
           </form>
 
           {scanError && (
@@ -253,31 +296,47 @@ export default function PosPage() {
           )}
 
           {showNameSearch && (
-            <div className="mt-3 space-y-2 rounded-md border border-slate-200 bg-slate-50 p-3">
+            <div className="mt-3 space-y-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Tìm nhanh sản phẩm theo tên / SKU
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowNameSearch(false)}
+                  className="rounded-md p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
               <form onSubmit={handleSearchByName} className="flex gap-2">
                 <input
                   type="text"
                   value={nameKeyword}
                   onChange={(e) => setNameKeyword(e.target.value)}
                   placeholder="Nhập tên sản phẩm hoặc SKU..."
-                  className="flex-1 rounded border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                  className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                 />
                 <button
                   type="submit"
                   disabled={searchingName}
-                  className="rounded bg-slate-800 px-3 py-1.5 text-xs font-medium text-white"
+                  className="flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
                 >
+                  {searchingName && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   {searchingName ? 'Đang tìm...' : 'Tìm'}
                 </button>
               </form>
               {searchResults.length > 0 && (
-                <div className="max-h-48 divide-y divide-slate-200 overflow-y-auto rounded border border-slate-200 bg-white text-xs">
+                <div className="max-h-56 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 bg-white">
                   {searchResults.map((p) => (
-                    <div key={p.productId} className="flex flex-wrap items-center justify-between gap-2 p-2">
-                      <div>
-                        <span className="font-mono font-medium">{p.sku}</span> – {p.name}
+                    <div key={p.productId} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
+                      <div className="flex items-center gap-2">
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono font-semibold text-slate-700">
+                          {p.sku}
+                        </span>
+                        <span className="font-medium text-slate-800">{p.name}</span>
                       </div>
-                      <div className="flex flex-wrap gap-1">
+                      <div className="flex flex-wrap gap-1.5">
                         {(p.units || [])
                           .filter((u) => u.isActive)
                           .map((u) => (
@@ -293,9 +352,10 @@ export default function PosPage() {
                                   isDiscrete: true
                                 })
                               }
-                              className="rounded border border-emerald-600 px-2 py-0.5 text-emerald-700 hover:bg-emerald-50"
+                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 font-medium text-emerald-700 transition hover:bg-emerald-600 hover:text-white"
                             >
-                              + {u.unitName} ({formatVnd(u.salePrice)})
+                              <Plus className="h-3 w-3" />
+                              {u.unitName} · <span className="tabular-nums font-semibold">{formatVnd(u.salePrice)}</span>
                             </button>
                           ))}
                       </div>
@@ -309,111 +369,193 @@ export default function PosPage() {
 
         <ErrorBanner error={quoteError} />
 
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-            <h2 className="font-semibold text-slate-800">Giỏ hàng ({cart.length} dòng)</h2>
+        {/* Bảng giỏ hàng */}
+        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card">
+          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+                <ShoppingCart className="h-4 w-4" />
+              </div>
+              <h2 className="text-base font-bold text-slate-900">Giỏ hàng</h2>
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 tabular-nums">
+                {cart.length} dòng
+              </span>
+            </div>
             <button
               type="button"
               onClick={handleNewCart}
-              className="rounded border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
             >
+              <RotateCcw className="h-3.5 w-3.5" />
               Giỏ mới
             </button>
           </div>
 
           {cart.length === 0 ? (
-            <div className="p-8 text-center text-sm text-slate-500">Không có dữ liệu — hãy quét mã vạch để thêm hàng</div>
+            <div className="flex flex-col items-center justify-center gap-2.5 px-6 py-16 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                <ScanBarcode className="h-6 w-6" />
+              </div>
+              <p className="text-sm font-semibold text-slate-700">Giỏ hàng đang trống</p>
+              <p className="text-xs text-slate-500">
+                Quét mã vạch sản phẩm hoặc bấm &ldquo;Tìm theo tên&rdquo; để thêm vào đơn hàng.
+              </p>
+            </div>
           ) : (
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
-              <thead className="bg-slate-50 text-left text-xs uppercase text-slate-600">
-                <tr>
-                  <th className="px-3 py-2">Hàng hóa</th>
-                  <th className="px-3 py-2">Số lượng</th>
-                  <th className="px-3 py-2 text-right">Đơn giá</th>
-                  <th className="px-3 py-2 text-right">Thành tiền</th>
-                  <th className="px-3 py-2">Lô đề nghị</th>
-                  <th className="px-3 py-2" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {cart.map((item) => {
-                  const qLine = quoteLineByUnitId.get(item.unitId);
-                  const isShortage =
-                    insufficientUnitIds.includes(item.unitId) || (qLine && !qLine.enoughStock);
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-slate-100 text-sm">
+                <thead className="bg-slate-50/80 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="px-4 py-3">Hàng hóa</th>
+                    <th className="px-4 py-3">Số lượng</th>
+                    <th className="px-4 py-3 text-right">Đơn giá</th>
+                    <th className="px-4 py-3 text-right">Thành tiền</th>
+                    <th className="px-4 py-3">Lô đề nghị (FEFO)</th>
+                    <th className="px-3 py-3" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {cart.map((item) => {
+                    const qLine = quoteLineByUnitId.get(item.unitId);
+                    const isShortage =
+                      insufficientUnitIds.includes(item.unitId) || (qLine && !qLine.enoughStock);
 
-                  return (
-                    <tr key={item.unitId} className={isShortage ? 'bg-red-50' : ''}>
-                      <td className="px-3 py-2">
-                        <div className="font-medium text-slate-800">{item.productName}</div>
-                        <div className="text-xs text-slate-500">
-                          {item.sku} · {item.unitName}
-                        </div>
-                        {isShortage && (
-                          <div className="mt-1 text-xs font-semibold text-red-600">Không đủ tồn bán hợp lệ</div>
-                        )}
-                      </td>
-                      <td className="px-3 py-2">
-                        <input
-                          type="number"
-                          min={item.isDiscrete ? '1' : '0.001'}
-                          step={item.isDiscrete ? '1' : '0.1'}
-                          value={item.quantity}
-                          onChange={(e) => updateQuantity(item.unitId, e.target.value)}
-                          className="w-20 rounded border border-slate-300 px-2 py-1 text-sm"
-                        />
-                      </td>
-                      <td className="px-3 py-2 text-right">
-                        {qLine ? formatVnd(qLine.unitPrice) : '…'}
-                      </td>
-                      <td className="px-3 py-2 text-right font-semibold">
-                        {qLine ? formatVnd(qLine.lineTotal) : '…'}
-                      </td>
-                      <td className="px-3 py-2 text-xs text-slate-600">
-                        {qLine?.lots?.map((l, idx) => (
-                          <div key={idx}>
-                            {l.batchCode} ({l.baseQty}) {l.expiryDate ? `· HSD ${formatDateVi(l.expiryDate)}` : ''}
+                    return (
+                      <tr
+                        key={item.unitId}
+                        className={`transition-colors ${
+                          isShortage ? 'bg-rose-50/80' : 'hover:bg-slate-50/60'
+                        }`}
+                      >
+                        <td className="px-4 py-3.5">
+                          <div className="font-semibold text-slate-900">{item.productName}</div>
+                          <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
+                            <span className="font-mono">{item.sku}</span>
+                            <span>·</span>
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-700">
+                              {item.unitName}
+                            </span>
                           </div>
-                        ))}
-                      </td>
-                      <td className="px-3 py-2 text-right">
-                        <button
-                          type="button"
-                          onClick={() => removeLine(item.unitId)}
-                          className="text-xs text-red-600 hover:underline"
-                        >
-                          Xóa
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                          {isShortage && (
+                            <div className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-700">
+                              <AlertTriangle className="h-3 w-3" />
+                              Không đủ tồn bán hợp lệ
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm">
+                            <button
+                              type="button"
+                              onClick={() => stepQuantity(item, -1)}
+                              className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                              aria-label="Giảm số lượng"
+                            >
+                              <Minus className="h-3.5 w-3.5" />
+                            </button>
+                            <input
+                              type="number"
+                              min={item.isDiscrete ? '1' : '0.001'}
+                              step={item.isDiscrete ? '1' : '0.1'}
+                              value={item.quantity}
+                              onChange={(e) => updateQuantity(item.unitId, e.target.value)}
+                              className="w-16 border-0 bg-transparent px-1 py-1 text-center text-sm font-semibold tabular-nums text-slate-900 focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => stepQuantity(item, 1)}
+                              className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                              aria-label="Tăng số lượng"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 text-right tabular-nums text-slate-600">
+                          {qLine ? formatVnd(qLine.unitPrice) : '…'}
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-bold tabular-nums text-slate-900">
+                          {qLine ? formatVnd(qLine.lineTotal) : '…'}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="flex flex-wrap gap-1">
+                            {qLine?.lots?.map((l, idx) => (
+                              <span
+                                key={idx}
+                                className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700"
+                              >
+                                {l.batchCode} ({l.baseQty})
+                                {l.expiryDate ? ` · ${formatDateVi(l.expiryDate)}` : ''}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => removeLine(item.unitId)}
+                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                            aria-label="Xóa dòng"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       </div>
 
-      {/* Cột phải: Thanh toán tiền mặt */}
-      <div className="space-y-4">
-        <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-4">
-          <h2 className="text-base font-bold text-slate-800">Thanh toán tiền mặt</h2>
+      {/* Cột phải: Bảng thanh toán tiền mặt */}
+      <div className="lg:col-span-4">
+        <div className="sticky top-20 space-y-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+                <Banknote className="h-4 w-4" />
+              </div>
+              <h2 className="text-base font-bold text-slate-900">Thanh toán tiền mặt</h2>
+            </div>
+            {quoting && (
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Đang tính
+              </span>
+            )}
+          </div>
 
-          <div className="space-y-2 border-y border-slate-200 py-3 text-sm">
-            <div className="flex justify-between">
-              <span className="text-slate-600">Tiền hàng (chưa VAT)</span>
-              <span className="font-medium">{quoting ? 'Đang tính...' : formatVnd(quote?.subtotal || 0)}</span>
+          {/* Tổng tiền nổi bật */}
+          <div className="rounded-2xl bg-slate-950 p-4 text-white">
+            <div className="space-y-1.5 border-b border-slate-800 pb-3 text-xs text-slate-300">
+              <div className="flex justify-between">
+                <span>Tiền hàng (chưa VAT)</span>
+                <span className="font-medium tabular-nums text-white">
+                  {quoting ? 'Đang tính...' : formatVnd(quote?.subtotal || 0)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Thuế VAT</span>
+                <span className="font-medium tabular-nums text-white">
+                  {quoting ? 'Đang tính...' : formatVnd(quote?.taxAmount || 0)}
+                </span>
+              </div>
             </div>
-            <div className="flex justify-between">
-              <span className="text-slate-600">Thuế VAT</span>
-              <span className="font-medium">{quoting ? 'Đang tính...' : formatVnd(quote?.taxAmount || 0)}</span>
-            </div>
-            <div className="flex justify-between text-base font-bold text-emerald-700">
-              <span>Tổng thanh toán</span>
-              <span>{quoting ? 'Đang tính...' : formatVnd(quote?.totalAmount || 0)}</span>
+            <div className="mt-3 flex items-baseline justify-between">
+              <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
+                Tổng thanh toán
+              </span>
+              <span className="text-2xl font-bold tracking-tight tabular-nums text-emerald-400">
+                {quoting ? '…' : formatVnd(quote?.totalAmount || 0)}
+              </span>
             </div>
           </div>
 
-          <div>
+          {/* Nhập tiền khách đưa + mệnh giá nhanh */}
+          <div className="space-y-2.5">
             <label className="block text-sm font-medium text-slate-700" htmlFor="cashReceived">
               Tiền khách đưa (VND)
             </label>
@@ -428,17 +570,58 @@ export default function PosPage() {
                 setCashNotEnough(false);
               }}
               placeholder="Nhập số tiền khách đưa"
-              className={`mt-1 w-full rounded-md border px-3 py-2 text-sm focus:outline-none ${
+              className={`w-full rounded-xl border px-3.5 py-2.5 text-base font-semibold tabular-nums transition focus:outline-none focus:ring-2 ${
                 cashNotEnough
-                  ? 'border-red-500 bg-red-50 focus:border-red-600'
-                  : 'border-slate-300 focus:border-emerald-500'
+                  ? 'border-rose-400 bg-rose-50 text-rose-900 focus:border-rose-500 focus:ring-rose-500/20'
+                  : 'border-slate-300 text-slate-900 focus:border-emerald-500 focus:ring-emerald-500/20'
               }`}
             />
+
+            {/* Nút chọn nhanh mệnh giá */}
+            <div className="flex flex-wrap gap-1.5">
+              {quote && quote.totalAmount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCashReceived(String(quote.totalAmount));
+                    setCashNotEnough(false);
+                  }}
+                  className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                >
+                  Đúng tiền
+                </button>
+              )}
+              {QUICK_CASH_AMOUNTS.map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  onClick={() => {
+                    setCashReceived(String(amt));
+                    setCashNotEnough(false);
+                  }}
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium tabular-nums text-slate-700 transition hover:bg-slate-100"
+                >
+                  {amt / 1000}k
+                </button>
+              ))}
+            </div>
+
+            {estimatedChange !== null && (
+              <div className="flex items-center justify-between rounded-xl bg-emerald-50/80 px-3.5 py-2 text-xs text-emerald-800 ring-1 ring-emerald-200/70">
+                <span className="font-medium">Tiền thừa dự kiến</span>
+                <span className="text-sm font-bold tabular-nums text-emerald-700">
+                  {formatVnd(estimatedChange)}
+                </span>
+              </div>
+            )}
           </div>
 
           {priceChangedTotal != null && (
-            <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800">
-              Giá vừa thay đổi. Tổng tiền mới: <strong>{formatVnd(priceChangedTotal)}</strong>. Vui lòng kiểm tra lại và bấm Hoàn tất để xác nhận.
+            <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <div>
+                Giá vừa thay đổi. Tổng tiền mới: <strong className="tabular-nums">{formatVnd(priceChangedTotal)}</strong>. Vui lòng kiểm tra lại và bấm Hoàn tất để xác nhận.
+              </div>
             </div>
           )}
 
@@ -449,8 +632,9 @@ export default function PosPage() {
               type="button"
               disabled={completing}
               onClick={handleComplete}
-              className="w-full rounded-md bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-700 disabled:opacity-60"
             >
+              {completing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
               {completing ? 'Đang gửi lại...' : 'Gửi lại (giữ nguyên mã đơn)'}
             </button>
           ) : (
@@ -458,14 +642,15 @@ export default function PosPage() {
               type="button"
               disabled={completing || quoting || !quote || cart.length === 0 || hasShortageInQuote}
               onClick={handleComplete}
-              className="w-full rounded-md bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
+              {completing ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
               {completing ? 'Đang chốt đơn...' : 'Hoàn tất đơn hàng'}
             </button>
           )}
 
-          <div className="text-[11px] text-slate-400">
-            Idempotency-Key: <span className="font-mono">{idemKey}</span>
+          <div className="border-t border-slate-100 pt-3 text-[11px] text-slate-400">
+            Idempotency-Key: <span className="font-mono break-all">{idemKey}</span>
           </div>
         </div>
       </div>

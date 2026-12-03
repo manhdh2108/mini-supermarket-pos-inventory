@@ -52,6 +52,7 @@ public class ProductService {
     private final ImportLayerRepository importLayerRepository;
     private final OrderItemRepository orderItemRepository;
     private final AuditLogService auditLogService;
+    private final RealtimeEventService realtimeEventService;
     private final Clock clock;
 
     // API 4: tìm kiếm hàng hóa có phân trang; includeInactive chỉ có tác dụng với Quản lý
@@ -268,6 +269,11 @@ public class ProductService {
                 "PRODUCT",
                 savedProduct.getId(),
                 "SKU=" + savedProduct.getSku() + ", active=" + savedProduct.isActive()
+        );
+        realtimeEventService.publishAfterCommit(
+                "PRODUCT_UPDATED",
+                List.of(savedProduct.getId()),
+                "Quản lý vừa cập nhật sản phẩm " + savedProduct.getName() + " (" + savedProduct.getSku() + ")"
         );
         return toDetailResponse(savedProduct, updatedUnits);
     }

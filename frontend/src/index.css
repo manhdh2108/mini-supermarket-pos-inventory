@@ -2,10 +2,25 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  body {
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+}
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
 @media print {
   @page {
     size: 80mm auto;
     margin: 4mm;
+  }
+  body {
+    background: #ffffff !important;
   }
   .no-print {
     display: none !important;

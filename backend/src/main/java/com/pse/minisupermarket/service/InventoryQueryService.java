@@ -50,13 +50,13 @@ public class InventoryQueryService {
     private final AppProperties appProperties;
     private final Clock clock;
 
-    // Hàm duy nhất tính số còn bán được (ATP) theo Mục 1.4 & 6.2
+    // tính số còn bán được
     @Transactional(readOnly = true)
     public BigDecimal calculateSellableQty(Long productId, LocalDate businessDate) {
         return normalizeQty(importLayerRepository.sumSellableQty(productId, BatchStatus.ACTIVE, businessDate));
     }
 
-    // Tổng tồn vật lý (gồm cả lô hết hạn) theo Mục 6.2
+    // Tổng tồn vật lý (gồm cả lô hết hạn)
     @Transactional(readOnly = true)
     public BigDecimal calculatePhysicalQty(Long productId) {
         return normalizeQty(importLayerRepository.sumPhysicalQty(productId));

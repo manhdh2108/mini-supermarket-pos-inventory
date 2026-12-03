@@ -38,6 +38,7 @@ public class AdjustmentService {
     private final UserRepository userRepository;
     private final VoucherCodeGenerator voucherCodeGenerator;
     private final AuditLogService auditLogService;
+    private final RealtimeEventService realtimeEventService;
     private final EntityManager entityManager;
     private final Clock clock;
 
@@ -112,6 +113,11 @@ public class AdjustmentService {
                 layer.getId(),
                 "voucherCode=" + voucherCode + ", qtyChange=" + normalizeQty(qtyChange).toPlainString()
                         + ", reason=" + trimmedReason
+        );
+        realtimeEventService.publishAfterCommit(
+                "STOCK_ADJUSTED",
+                List.of(product.getId()),
+                "Quản lý vừa điều chỉnh tồn kho " + product.getName() + " (" + product.getSku() + ")"
         );
 
         return new AdjustmentResponse(

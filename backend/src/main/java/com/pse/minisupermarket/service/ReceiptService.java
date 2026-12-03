@@ -56,6 +56,7 @@ public class ReceiptService {
     private final VoucherCodeGenerator voucherCodeGenerator;
     private final AppProperties appProperties;
     private final AuditLogService auditLogService;
+    private final RealtimeEventService realtimeEventService;
     private final Clock clock;
 
     @Transactional(rollbackFor = Exception.class)
@@ -276,6 +277,15 @@ public class ReceiptService {
                 "RECEIPT",
                 firstLayerId,
                 "receiptCode=" + receiptCode + ", lines=" + lineResponses.size()
+        );
+        List<Long> affectedProductIds = lineResponses.stream()
+                .map(ReceiptLineResponse::productId)
+                .distinct()
+                .toList();
+        realtimeEventService.publishAfterCommit(
+                "STOCK_RECEIVED",
+                affectedProductIds,
+                "Kho vừa nhập thêm hàng (phiếu " + receiptCode + ")"
         );
 
         OffsetDateTime receivedAtOffset = receivedAt.atZone(clock.getZone()).toOffsetDateTime();
