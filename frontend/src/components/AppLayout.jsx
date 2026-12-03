@@ -11,6 +11,7 @@ import {
   PackagePlus,
   ShoppingCart,
   Store,
+  Users,
   X
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
@@ -22,7 +23,8 @@ const MENU_ITEMS = [
   { to: '/inventory/receipts/new', label: 'Nhập kho', group: 'Kho hàng', icon: PackagePlus, roles: ['WAREHOUSE', 'MANAGER'] },
   { to: '/inventory/alerts', label: 'Cảnh báo', group: 'Kho hàng', icon: AlertTriangle, roles: ['WAREHOUSE', 'MANAGER'] },
   { to: '/reports/stock-movement', label: 'Nhập–Xuất–Tồn', group: 'Báo cáo', icon: ArrowLeftRight, roles: ['WAREHOUSE', 'MANAGER'] },
-  { to: '/reports/revenue', label: 'Doanh thu', group: 'Báo cáo', icon: BarChart3, roles: ['MANAGER'] }
+  { to: '/reports/revenue', label: 'Doanh thu', group: 'Báo cáo', icon: BarChart3, roles: ['MANAGER'] },
+  { to: '/users', label: 'Nhân viên', group: 'Hệ thống', icon: Users, roles: ['MANAGER'] }
 ];
 
 const ROLE_LABELS = {

@@ -12,6 +12,7 @@ import ReceiptNewPage from './pages/ReceiptNewPage';
 import RevenueReportPage from './pages/RevenueReportPage';
 import StockMovementReportPage from './pages/StockMovementReportPage';
 import StockPage from './pages/StockPage';
+import UsersPage from './pages/UsersPage';
 
 function RootRedirect() {
   const { user, loading } = useAuth();
@@ -105,6 +106,14 @@ export default function App() {
               element={
                 <RequireRole roles={['MANAGER']}>
                   <RevenueReportPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/users"
+              element={
+                <RequireRole roles={['MANAGER']}>
+                  <UsersPage />
                 </RequireRole>
               }
             />

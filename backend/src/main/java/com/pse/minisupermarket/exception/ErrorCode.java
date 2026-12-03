@@ -9,6 +9,8 @@ public enum ErrorCode {
     AUTH_UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn"),
     AUTH_INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Tên đăng nhập hoặc mật khẩu không đúng"),
     AUTH_USER_INACTIVE(HttpStatus.FORBIDDEN, "Tài khoản đã bị khóa"),
+    USERNAME_DUPLICATE(HttpStatus.CONFLICT, "Tên đăng nhập đã tồn tại"),
+    USER_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản nhân viên"),
     FORBIDDEN(HttpStatus.FORBIDDEN, "Bạn không có quyền thực hiện thao tác này"),
     PRODUCT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm"),
     PRODUCT_INACTIVE(HttpStatus.UNPROCESSABLE_ENTITY, "Sản phẩm đã ngừng bán"),
