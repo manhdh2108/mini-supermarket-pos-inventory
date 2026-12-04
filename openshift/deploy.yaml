@@ -1,0 +1,371 @@
+# ==============================================================================
+# Mini Supermarket POS & Inventory - OpenShift Developer Sandbox Manifest
+# Cách dùng:
+#   1. Push code (bao gồm frontend/Dockerfile, backend/Dockerfile) lên nhánh develop
+#   2. Mở OpenShift Web Console -> góc trên phải bấm "+" -> Import YAML
+#   3. Dán toàn bộ file này (đổi mật khẩu/JWT_SECRET nếu muốn) -> bấm Create
+# ==============================================================================
+
+apiVersion: v1
+kind: Secret
+metadata:
+  name: minimart-secrets
+  labels:
+    app: minimart
+type: Opaque
+stringData:
+  MYSQL_DATABASE: mini_supermarket
+  MYSQL_USER: supermarket
+  MYSQL_PASSWORD: ChangeMeSupermarket123!
+  MYSQL_ROOT_PASSWORD: ChangeMeRoot123!
+  JWT_SECRET: change-this-production-jwt-secret-key-at-least-32-chars
+---
+# ------------------------------------------------------------------------------
+# 1. MySQL 8.0 (Red Hat SCL image - tương thích non-root của OpenShift)
+# ------------------------------------------------------------------------------
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-data
+  labels:
+    app: minimart
+    component: mysql
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql
+  labels:
+    app: minimart
+    component: mysql
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: minimart
+      component: mysql
+  template:
+    metadata:
+      labels:
+        app: minimart
+        component: mysql
+    spec:
+      containers:
+        - name: mysql
+          image: quay.io/sclorg/mysql-80-c9s:latest
+          ports:
+            - containerPort: 3306
+              name: mysql
+          env:
+            - name: MYSQL_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: minimart-secrets
+                  key: MYSQL_DATABASE
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: minimart-secrets
+                  key: MYSQL_USER
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: minimart-secrets
+                  key: MYSQL_PASSWORD
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: minimart-secrets
+                  key: MYSQL_ROOT_PASSWORD
+            - name: TZ
+              value: Asia/Ho_Chi_Minh
+          volumeMounts:
+            - name: mysql-storage
+              mountPath: /var/lib/mysql/data
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -i
+                - -c
+                - MYSQL_PWD="$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u "$MYSQL_USER" -D "$MYSQL_DATABASE" -e 'SELECT 1'
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: 3306
+            initialDelaySeconds: 30
+            periodSeconds: 15
+      volumes:
+        - name: mysql-storage
+          persistentVolumeClaim:
+            claimName: mysql-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+  labels:
+    app: minimart
+    component: mysql
+spec:
+  selector:
+    app: minimart
+    component: mysql
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: 3306
+---
+# ------------------------------------------------------------------------------
+# 2. Backend (Spring Boot 3 / Java 17)
+# ------------------------------------------------------------------------------
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: backend
+  labels:
+    app: minimart
+    component: backend
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: backend
+  labels:
+    app: minimart
+    component: backend
+spec:
+  source:
+    type: Git
+    git:
+      uri: https://github.com/manhdh2108/mini-supermarket-pos-inventory.git
+      ref: develop
+    contextDir: backend
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: Dockerfile
+  output:
+    to:
+      kind: ImageStreamTag
+      name: backend:latest
+  triggers:
+    - type: ConfigChange
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  labels:
+    app: minimart
+    component: backend
+  annotations:
+    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"backend:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"backend\")].image"}]'
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: minimart
+      component: backend
+  template:
+    metadata:
+      labels:
+        app: minimart
+        component: backend
+    spec:
+      containers:
+        - name: backend
+          image: backend:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: dev
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:mysql://mysql:3306/mini_supermarket?connectionTimeZone=Asia/Ho_Chi_Minh&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: minimart-secrets
+                  key: MYSQL_USER
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: minimart-secrets
+                  key: MYSQL_PASSWORD
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: minimart-secrets
+                  key: JWT_SECRET
+            - name: TZ
+              value: Asia/Ho_Chi_Minh
+          resources:
+            requests:
+              cpu: 200m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 40
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 60
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  labels:
+    app: minimart
+    component: backend
+spec:
+  selector:
+    app: minimart
+    component: backend
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+# ------------------------------------------------------------------------------
+# 3. Frontend (React + Vite -> Nginx unprivileged port 8080 + Proxy /api/)
+# ------------------------------------------------------------------------------
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: frontend
+  labels:
+    app: minimart
+    component: frontend
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: frontend
+  labels:
+    app: minimart
+    component: frontend
+spec:
+  source:
+    type: Git
+    git:
+      uri: https://github.com/manhdh2108/mini-supermarket-pos-inventory.git
+      ref: develop
+    contextDir: frontend
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: Dockerfile
+  output:
+    to:
+      kind: ImageStreamTag
+      name: frontend:latest
+  triggers:
+    - type: ConfigChange
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  labels:
+    app: minimart
+    component: frontend
+  annotations:
+    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"frontend:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"frontend\")].image"}]'
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: minimart
+      component: frontend
+  template:
+    metadata:
+      labels:
+        app: minimart
+        component: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: frontend:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+              name: http
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  labels:
+    app: minimart
+    component: frontend
+spec:
+  selector:
+    app: minimart
+    component: frontend
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: frontend
+  labels:
+    app: minimart
+    component: frontend
+spec:
+  to:
+    kind: Service
+    name: frontend
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
